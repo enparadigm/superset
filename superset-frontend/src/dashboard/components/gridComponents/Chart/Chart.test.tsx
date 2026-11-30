@@ -174,11 +174,9 @@ test.skip('should call changeFilter when ChartContainer calls changeFilter', () 
   expect((mockChangeFilter as any).callCount).toBe(1);
 });
 
-test('should call exportChart when exportCSV is clicked', async () => {
-  const stubbedExportCSV = jest
-    .spyOn(exploreUtils, 'exportChart')
-    .mockImplementation((() => {}) as any);
-  const { findByText, getByRole } = setup(
+// Sharpsell: plain "Export to .CSV" and Excel exports are hidden.
+test('should not show "Export to .CSV" or "Export to Excel" in the Download menu', async () => {
+  const { findByText, getByRole, queryByText } = setup(
     {},
     {
       dashboardInfo: { ...defaultState.dashboardInfo, superset_can_csv: true },
@@ -186,19 +184,9 @@ test('should call exportChart when exportCSV is clicked', async () => {
   );
   fireEvent.click(getByRole('button', { name: 'More Options' }));
   fireEvent.mouseOver(getByRole('menuitem', { name: 'Download right' }));
-  const exportAction = await findByText('Export to .CSV');
-  fireEvent.click(exportAction);
-  expect(stubbedExportCSV).toHaveBeenCalledTimes(1);
-  expect(stubbedExportCSV).toHaveBeenCalledWith(
-    expect.objectContaining({
-      formData: expect.objectContaining({
-        dashboardId: 111,
-      }),
-      resultType: 'full',
-      resultFormat: 'csv',
-    }),
-  );
-  stubbedExportCSV.mockRestore();
+  await findByText('Download as image');
+  expect(queryByText('Export to .CSV')).not.toBeInTheDocument();
+  expect(queryByText('Export to Excel')).not.toBeInTheDocument();
 });
 
 test('should call exportChart with row_limit props.maxRows when exportFullCSV is clicked', async () => {
@@ -230,62 +218,6 @@ test('should call exportChart with row_limit props.maxRows when exportFullCSV is
     }),
   );
   stubbedExportCSV.mockRestore();
-});
-
-test('should call exportChart when exportXLSX is clicked', async () => {
-  const stubbedExportXLSX = jest
-    .spyOn(exploreUtils, 'exportChart')
-    .mockImplementation((() => {}) as any);
-  const { findByText, getByRole } = setup(
-    {},
-    {
-      dashboardInfo: { ...defaultState.dashboardInfo, superset_can_csv: true },
-    },
-  );
-  fireEvent.click(getByRole('button', { name: 'More Options' }));
-  fireEvent.mouseOver(getByRole('menuitem', { name: 'Download right' }));
-  const exportAction = await findByText('Export to Excel');
-  fireEvent.click(exportAction);
-  expect(stubbedExportXLSX).toHaveBeenCalledTimes(1);
-  expect(stubbedExportXLSX).toHaveBeenCalledWith(
-    expect.objectContaining({
-      resultType: 'full',
-      resultFormat: 'xlsx',
-    }),
-  );
-  stubbedExportXLSX.mockRestore();
-});
-
-test('should call exportChart with row_limit props.maxRows when exportFullXLSX is clicked', async () => {
-  (global as any).featureFlags = {
-    [FeatureFlag.AllowFullCsvExport]: true,
-  };
-  const stubbedExportXLSX = jest
-    .spyOn(exploreUtils, 'exportChart')
-    .mockImplementation((() => {}) as any);
-  const { findByText, getByRole } = setup(
-    {},
-    {
-      dashboardInfo: { ...defaultState.dashboardInfo, superset_can_csv: true },
-    },
-  );
-  fireEvent.click(getByRole('button', { name: 'More Options' }));
-  fireEvent.mouseOver(getByRole('menuitem', { name: 'Download right' }));
-  const exportAction = await findByText('Export to full Excel');
-  fireEvent.click(exportAction);
-  expect(stubbedExportXLSX).toHaveBeenCalledTimes(1);
-  expect(stubbedExportXLSX).toHaveBeenCalledWith(
-    expect.objectContaining({
-      formData: expect.objectContaining({
-        row_limit: 666,
-        dashboardId: 111,
-      }),
-      resultType: 'full',
-      resultFormat: 'xlsx',
-    }),
-  );
-
-  stubbedExportXLSX.mockRestore();
 });
 
 test('should re-render when chart becomes visible', () => {

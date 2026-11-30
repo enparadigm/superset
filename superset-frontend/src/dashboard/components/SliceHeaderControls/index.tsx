@@ -559,13 +559,8 @@ const SliceHeaderControls = (
       type: 'submenu',
       key: MenuKeys.Download,
       label: t('Download'),
-      // Sharpsell: Excel export items are removed for all clients.
+      // Sharpsell: Excel export and plain "Export to .CSV" are removed for all clients.
       children: [
-        {
-          key: MenuKeys.ExportCsv,
-          label: t('Export to .CSV'),
-          icon: <Icons.FileOutlined css={dropdownIconsStyles} />,
-        },
         ...(isPivotTable
           ? [
               {
