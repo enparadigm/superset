@@ -16,6 +16,7 @@
 # under the License.
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from datetime import datetime
@@ -48,7 +49,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from superset.models.core import Database
-    from superset.sql_parse import Table
+    from superset.sql.parse import Table
 
 logger = logging.getLogger(__name__)
 
@@ -431,6 +432,21 @@ class ClickHouseConnectEngineSpec(BasicParametersMixin, ClickHouseEngineSpec):
     def get_datatype(cls, type_code: str) -> str:
         # keep it lowercase, as ClickHouse types aren't typical SHOUTCASE ANSI SQL
         return type_code
+
+    @staticmethod
+    def _mutate_label(label: str) -> str:
+        """
+        Suffix with the first six characters of the label's md5 so a metric
+        alias never equals a source column name. Upstream dropped this in 6.0;
+        without it ClickHouse raises ILLEGAL_AGGREGATION when a query sorts or
+        filters on a metric such as SUM(`x`) AS `x`. md5 keeps the labels
+        identical to the 5.0 ones.
+
+        :param label: Expected expression label
+        :return: Conditionally mutated label
+        """
+        digest = hashlib.md5(label.encode("utf-8"), usedforsecurity=False)
+        return f"{label}_{digest.hexdigest()[:6]}"
 
     @classmethod
     def _upload_column_type(cls, series: pd.Series, nullable: bool) -> Any:
