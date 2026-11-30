@@ -112,13 +112,12 @@ class TestCache(SupersetTestCase):
         assert cached_result["cache_timeout"] == 10
         assert cached_result["status"] == QueryStatus.SUCCESS
         assert result["data"] == cached_result["data"]
-        assert result["query"] == cached_result["query"]
+        # The fork never returns the generated SQL in chart-data responses.
+        assert "query" not in result
+        assert "query" not in cached_result
 
-        # should exists in `data_cache`
-        assert (
-            cache_manager.data_cache.get(cached_result["cache_key"])["query"]
-            == cached_result["query"]
-        )
+        # should exists in `data_cache`, which still keeps the SQL server-side
+        assert cache_manager.data_cache.get(cached_result["cache_key"])["query"]
 
         # should not exists in `cache`
         assert cache_manager.cache.get(cached_result["cache_key"]) is None

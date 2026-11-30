@@ -591,10 +591,11 @@ class BaseViz:  # pylint: disable=too-many-public-methods
                             "loaded_from_source_without_force"
                         )
                     is_loaded = True
-            except QueryObjectValidationError as ex:
+            except QueryObjectValidationError:
                 error = dataclasses.asdict(
                     SupersetError(
-                        message=str(ex),
+                        # message=str(ex),
+                        message="Invalid Query",
                         level=ErrorLevel.ERROR,
                         error_type=SupersetErrorType.VIZ_GET_DF_ERROR,
                     )

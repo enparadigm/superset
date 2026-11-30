@@ -30,6 +30,7 @@ from flask import g, Response
 from flask.ctx import AppContext
 
 from superset.charts.data.api import ChartDataRestApi
+from superset.charts.schemas import ChartDataQueryContextSchema
 from superset.commands.chart.data.get_data_command import ChartDataCommand
 from superset.common.chart_data import ChartDataResultFormat, ChartDataResultType
 from superset.connectors.sqla.models import SqlaTable, TableColumn
@@ -1634,7 +1635,11 @@ def test_time_filter_with_grain(test_client, login_as_admin, physical_query_cont
         },
     ]
     rv = test_client.post(CHART_DATA_URI, json=physical_query_context)
-    query = rv.json["result"][0]["query"]
+    assert rv.status_code == 200
+    # The fork never returns the generated SQL in chart-data responses, so
+    # build the same query server-side to check the time grain.
+    query_context = ChartDataQueryContextSchema().load(physical_query_context)
+    query = query_context.datasource.get_query_str(query_context.queries[0].to_dict())
     backend = get_example_database().backend
     if backend == "sqlite":
         assert (

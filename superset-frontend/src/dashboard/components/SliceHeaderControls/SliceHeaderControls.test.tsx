@@ -189,26 +189,17 @@ test('Should render default props', () => {
   expect(screen.getByTestId(`slice_${SLICE_ID}-menu`)).toBeInTheDocument();
 });
 
-test('Should "export to CSV"', async () => {
+// Sharpsell: plain "Export to .CSV" and every Excel export are hidden.
+test('Should not show "Export to .CSV" or any Excel export', async () => {
   const props = createProps();
   renderWrapper(props);
   openMenu();
+  userEvent.hover(screen.getByText('Download'));
+  await screen.findByText('Download as image');
+  expect(screen.queryByText('Export to .CSV')).not.toBeInTheDocument();
+  expect(screen.queryByText('Export to Excel')).not.toBeInTheDocument();
   expect(props.exportCSV).toHaveBeenCalledTimes(0);
-  userEvent.hover(screen.getByText('Download'));
-  userEvent.click(await screen.findByText('Export to .CSV'));
-  expect(props.exportCSV).toHaveBeenCalledTimes(1);
-  expect(props.exportCSV).toHaveBeenCalledWith(371);
-});
-
-test('Should "export to Excel"', async () => {
-  const props = createProps();
-  renderWrapper(props);
-  openMenu();
   expect(props.exportXLSX).toHaveBeenCalledTimes(0);
-  userEvent.hover(screen.getByText('Download'));
-  userEvent.click(await screen.findByText('Export to Excel'));
-  expect(props.exportXLSX).toHaveBeenCalledTimes(1);
-  expect(props.exportXLSX).toHaveBeenCalledWith(371);
 });
 
 test('Export full CSV is under featureflag', async () => {
@@ -219,7 +210,7 @@ test('Export full CSV is under featureflag', async () => {
   renderWrapper(props);
   openMenu();
   userEvent.hover(screen.getByText('Download'));
-  expect(await screen.findByText('Export to .CSV')).toBeInTheDocument();
+  await screen.findByText('Download as image');
   expect(screen.queryByText('Export to full .CSV')).not.toBeInTheDocument();
 });
 
@@ -235,6 +226,7 @@ test('Should "export full CSV"', async () => {
   userEvent.click(await screen.findByText('Export to full .CSV'));
   expect(props.exportFullCSV).toHaveBeenCalledTimes(1);
   expect(props.exportFullCSV).toHaveBeenCalledWith(371);
+  expect(screen.queryByText('Export to full Excel')).not.toBeInTheDocument();
 });
 
 test('Should not show export full CSV if report is not table', async () => {
@@ -244,59 +236,17 @@ test('Should not show export full CSV if report is not table', async () => {
   renderWrapper();
   openMenu();
   userEvent.hover(screen.getByText('Download'));
-  expect(await screen.findByText('Export to .CSV')).toBeInTheDocument();
+  await screen.findByText('Download as image');
   expect(screen.queryByText('Export to full .CSV')).not.toBeInTheDocument();
 });
 
-test('Export full Excel is under featureflag', async () => {
-  (global as any).featureFlags = {
-    [FeatureFlag.AllowFullCsvExport]: false,
-  };
-  const props = createProps(VizType.Table);
-  renderWrapper(props);
-  openMenu();
-  userEvent.hover(screen.getByText('Download'));
-  expect(await screen.findByText('Export to Excel')).toBeInTheDocument();
-  expect(screen.queryByText('Export to full Excel')).not.toBeInTheDocument();
-});
-
-test('Should "export full Excel"', async () => {
-  (global as any).featureFlags = {
-    [FeatureFlag.AllowFullCsvExport]: true,
-  };
-  const props = createProps(VizType.Table);
-  renderWrapper(props);
-  openMenu();
-  expect(props.exportFullXLSX).toHaveBeenCalledTimes(0);
-  userEvent.hover(screen.getByText('Download'));
-  userEvent.click(await screen.findByText('Export to full Excel'));
-  expect(props.exportFullXLSX).toHaveBeenCalledTimes(1);
-  expect(props.exportFullXLSX).toHaveBeenCalledWith(371);
-});
-
-test('Should not show export full Excel if report is not table', async () => {
-  (global as any).featureFlags = {
-    [FeatureFlag.AllowFullCsvExport]: true,
-  };
-  renderWrapper();
-  openMenu();
-  userEvent.hover(screen.getByText('Download'));
-  expect(await screen.findByText('Export to Excel')).toBeInTheDocument();
-  expect(screen.queryByText('Export to full Excel')).not.toBeInTheDocument();
-});
-
-test('Should export to pivoted Excel if report is pivot table', async () => {
+test('Pivot table keeps pivoted CSV but not pivoted Excel', async () => {
   const props = createProps(VizType.PivotTable);
   renderWrapper(props);
   openMenu();
-  expect(props.exportPivotExcel).toHaveBeenCalledTimes(0);
   userEvent.hover(screen.getByText('Download'));
-  userEvent.click(await screen.findByText('Export to Pivoted Excel'));
-  expect(props.exportPivotExcel).toHaveBeenCalledTimes(1);
-  expect(props.exportPivotExcel).toHaveBeenCalledWith(
-    '#chart-id-371 .pvtTable',
-    props.slice.slice_name,
-  );
+  expect(await screen.findByText('Export to Pivoted .CSV')).toBeInTheDocument();
+  expect(screen.queryByText('Export to Pivoted Excel')).not.toBeInTheDocument();
 });
 
 test('Should "Show chart description"', () => {

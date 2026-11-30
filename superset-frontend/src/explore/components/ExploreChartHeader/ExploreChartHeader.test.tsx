@@ -33,8 +33,6 @@ import { FeatureFlag, VizType } from '@superset-ui/core';
 import { useUnsavedChangesPrompt } from 'src/hooks/useUnsavedChangesPrompt';
 import ExploreHeader, { ExploreChartHeaderProps } from '.';
 import { getChartMetadataRegistry } from '@superset-ui/core';
-import fs from 'fs';
-import path from 'path';
 
 const chartEndpoint = 'glob:*api/v1/chart/*';
 
@@ -631,7 +629,8 @@ describe('Additional actions tests', () => {
 
     expect(await screen.findByText('Export to .CSV')).toBeInTheDocument();
     expect(await screen.findByText('Export to .JSON')).toBeInTheDocument();
-    expect(await screen.findByText('Export to Excel')).toBeInTheDocument();
+    // Sharpsell: Excel export is hidden.
+    expect(screen.queryByText('Export to Excel')).not.toBeInTheDocument();
     expect(
       await screen.findByText('Export screenshot (jpeg)'),
     ).toBeInTheDocument();
@@ -657,9 +656,10 @@ describe('Additional actions tests', () => {
 
     expect(await screen.findByText('Export to .CSV')).toBeInTheDocument();
     expect(await screen.findByText('Export to .JSON')).toBeInTheDocument();
+    // Sharpsell: Excel export is hidden.
     expect(
-      await screen.findByText(/Export to (Excel|\.XLSX)/i),
-    ).toBeInTheDocument();
+      screen.queryByText(/Export to (Excel|\.XLSX)/i),
+    ).not.toBeInTheDocument();
     expect(
       await screen.findByText('Export screenshot (jpeg)'),
     ).toBeInTheDocument();
@@ -876,21 +876,8 @@ describe('Additional actions tests', () => {
       expect(spyExportChart.mock.calls.length).toBe(1);
     });
 
-    test('Should not export to Excel if canDownload=false', async () => {
-      const props = createProps();
-      render(<ExploreHeader {...props} />, {
-        useRedux: true,
-      });
-      userEvent.click(screen.getByLabelText('Menu actions trigger'));
-      userEvent.hover(await screen.findByText('Data Export Options'));
-      userEvent.hover(await screen.findByText('Export All Data'));
-      const exportExcelElement = await screen.findByText('Export to Excel');
-      userEvent.click(exportExcelElement);
-      expect(spyExportChart.mock.calls.length).toBe(0);
-      spyExportChart.mockRestore();
-    });
-
-    test('Should export to Excel if canDownload=true', async () => {
+    // Sharpsell: Excel export is hidden, so there is nothing to click.
+    test('Should not show Export to Excel', async () => {
       const props = createProps();
       props.canDownload = true;
       render(<ExploreHeader {...props} />, {
@@ -899,9 +886,9 @@ describe('Additional actions tests', () => {
       userEvent.click(screen.getByLabelText('Menu actions trigger'));
       userEvent.hover(await screen.findByText('Data Export Options'));
       userEvent.hover(await screen.findByText('Export All Data'));
-      const exportExcelElement = await screen.findByText('Export to Excel');
-      userEvent.click(exportExcelElement);
-      expect(spyExportChart.mock.calls.length).toBe(1);
+      await screen.findByText('Export to .JSON');
+      expect(screen.queryByText('Export to Excel')).not.toBeInTheDocument();
+      spyExportChart.mockRestore();
     });
   });
 
@@ -1074,64 +1061,6 @@ describe('Additional actions tests', () => {
       expect(args.resultFormat).toBe('csv');
 
       getSpy.mockRestore();
-    });
-
-    test('Excel (Current View) uses client-side export when pagination disabled & clientView present', async () => {
-      const props = createProps({
-        ownState: {
-          clientView: {
-            columns: [{ key: 'c', label: 'C' }],
-            rows: [{ c: 'foo' }],
-          },
-        },
-      });
-      props.canDownload = true;
-      props.chart.latestQueryFormData.viz_type = VizType.Table;
-      props.chart.latestQueryFormData.server_pagination = false;
-
-      const getSpy = mockExportCurrentViewBehavior();
-      render(<ExploreHeader {...props} />, { useRedux: true });
-
-      userEvent.click(await screen.findByLabelText('Menu actions trigger'));
-      userEvent.hover(await screen.findByText('Data Export Options'));
-      userEvent.hover(await screen.findByText('Export Current View'));
-
-      spyExportChart.mockClear();
-      userEvent.click(await screen.findByText(/Export to (Excel|\.XLSX)/i));
-
-      expect(spyExportChart).not.toHaveBeenCalled();
-      getSpy.mockRestore();
-    });
-
-    test('Excel (Current View) falls back to server export when server_pagination is true', async () => {
-      const props = createProps();
-      props.canDownload = true;
-      props.chart.latestQueryFormData.viz_type = VizType.Table;
-      props.chart.latestQueryFormData.server_pagination = true;
-
-      const getSpy = mockExportCurrentViewBehavior();
-      render(<ExploreHeader {...props} />, { useRedux: true });
-
-      userEvent.click(await screen.findByLabelText('Menu actions trigger'));
-      userEvent.hover(await screen.findByText('Data Export Options'));
-      userEvent.hover(await screen.findByText('Export Current View'));
-
-      spyExportChart.mockClear();
-      userEvent.click(await screen.findByText(/Export to (Excel|\.XLSX)/i));
-
-      expect(spyExportChart.mock.calls.length).toBe(1);
-      const args = spyExportChart.mock.calls[0][0];
-      expect(args.resultType).toBe('results');
-      expect(args.resultFormat).toBe('xlsx');
-      getSpy.mockRestore();
-
-      // delete test excel files
-      const cwd = process.cwd();
-      for (const file of fs.readdirSync(cwd)) {
-        if (file.endsWith('.xlsx')) {
-          fs.unlinkSync(path.join(cwd, file));
-        }
-      }
     });
 
     test('JSON (Current View) falls back to server export when server_pagination is true', async () => {

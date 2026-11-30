@@ -559,12 +559,8 @@ const SliceHeaderControls = (
       type: 'submenu',
       key: MenuKeys.Download,
       label: t('Download'),
+      // Sharpsell: Excel export and plain "Export to .CSV" are removed for all clients.
       children: [
-        {
-          key: MenuKeys.ExportCsv,
-          label: t('Export to .CSV'),
-          icon: <Icons.FileOutlined css={dropdownIconsStyles} />,
-        },
         ...(isPivotTable
           ? [
               {
@@ -572,18 +568,8 @@ const SliceHeaderControls = (
                 label: t('Export to Pivoted .CSV'),
                 icon: <Icons.FileOutlined css={dropdownIconsStyles} />,
               },
-              {
-                key: MenuKeys.ExportPivotXlsx,
-                label: t('Export to Pivoted Excel'),
-                icon: <Icons.FileOutlined css={dropdownIconsStyles} />,
-              },
             ]
           : []),
-        {
-          key: MenuKeys.ExportXlsx,
-          label: t('Export to Excel'),
-          icon: <Icons.FileOutlined css={dropdownIconsStyles} />,
-        },
         ...(isFeatureEnabled(FeatureFlag.AllowFullCsvExport) &&
         props.supersetCanCSV &&
         isTable
@@ -591,11 +577,6 @@ const SliceHeaderControls = (
               {
                 key: MenuKeys.ExportFullCsv,
                 label: t('Export to full .CSV'),
-                icon: <Icons.FileOutlined css={dropdownIconsStyles} />,
-              },
-              {
-                key: MenuKeys.ExportFullXlsx,
-                label: t('Export to full Excel'),
                 icon: <Icons.FileOutlined css={dropdownIconsStyles} />,
               },
             ]

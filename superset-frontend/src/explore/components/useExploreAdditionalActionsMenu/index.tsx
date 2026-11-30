@@ -104,6 +104,13 @@ const MENU_KEYS = {
   RUN_IN_SQL_LAB: 'run_in_sql_lab',
 };
 
+// Sharpsell: Excel export is disabled for all clients.
+const EXCEL_KEYS = new Set<string>([
+  MENU_KEYS.EXPORT_TO_XLSX,
+  MENU_KEYS.EXPORT_TO_PIVOT_XLSX,
+  MENU_KEYS.EXPORT_CURRENT_XLSX,
+]);
+
 const VIZ_TYPES_PIVOTABLE = [VizType.PivotTable];
 
 export const MenuItemWithCheckboxContainer = styled.div`
@@ -897,7 +904,7 @@ export const useExploreAdditionalActionsMenu = (
           key: MENU_KEYS.EXPORT_ALL_DATA_GROUP,
           type: 'submenu' as const,
           label: t('Export All Data'),
-          children: allDataChildren,
+          children: allDataChildren.filter(item => !EXCEL_KEYS.has(item.key)),
         },
         ...(hasExportCurrentView
           ? [
@@ -905,7 +912,9 @@ export const useExploreAdditionalActionsMenu = (
                 key: MENU_KEYS.EXPORT_CURRENT_VIEW_GROUP,
                 type: 'submenu' as const,
                 label: t('Export Current View'),
-                children: currentViewChildren,
+                children: currentViewChildren.filter(
+                  item => !EXCEL_KEYS.has(item.key),
+                ),
               },
             ]
           : []),

@@ -84,10 +84,9 @@ def _get_query(
     result = {"language": datasource.query_language}
     try:
         result["query"] = datasource.get_query_str(query_obj.to_dict())
-    except QueryObjectValidationError as err:
-        # Validation errors (missing required fields, invalid config)
-        # No SQL was generated
-        result["error"] = err.message
+    except QueryObjectValidationError:
+        # Sharpsell VAPT: never expose validation details to the client.
+        result["error"] = "Invalid Query"
     except SupersetParseError as err:
         # Parsing errors (SQL optimization/parsing failed)
         # SQL was generated but couldn't be optimized - show both

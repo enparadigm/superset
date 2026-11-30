@@ -139,8 +139,9 @@ class QueryContextProcessor:
                     datasource_uid=self._qc_datasource.uid,
                     region=CacheRegion.DATA,
                 )
-            except QueryObjectValidationError as ex:
-                cache.error_message = str(ex)
+            except QueryObjectValidationError:
+                # cache.error_message = str(ex)
+                cache.error_message = "Invalid Query"
                 cache.status = QueryStatus.FAILED
 
         # the N-dimensional DataFrame has converted into flat DataFrame
