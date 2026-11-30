@@ -22,8 +22,8 @@ from unittest.mock import Mock
 
 import pandas as pd
 import pytest
-from sqlalchemy.engine.url import make_url
 from pytest_mock import MockerFixture
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.types import (
     Boolean,
     Date,

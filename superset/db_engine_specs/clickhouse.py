@@ -548,8 +548,7 @@ class ClickHouseConnectEngineSpec(BasicParametersMixin, ClickHouseEngineSpec):
             df = df.reset_index(names=to_sql_kwargs.get("index_label"))
 
         config = (database.get_extra() or {}).get("clickhouse_file_upload", {})
-        order_by = config.get("order_by")
-        if order_by:
+        if order_by := config.get("order_by"):
             key_columns = set(
                 order_by if isinstance(order_by, (list, tuple)) else [order_by]
             )
