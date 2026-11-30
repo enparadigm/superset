@@ -87,9 +87,12 @@ def _get_query(
     except QueryObjectValidationError:
         # Sharpsell VAPT: never expose validation details to the client.
         result["error"] = "Invalid Query"
-    except SupersetParseError:
-        # Sharpsell VAPT: never expose generated SQL or parser details.
-        result["error"] = "Invalid Query"
+    except SupersetParseError as err:
+        # Parsing errors (SQL optimization/parsing failed)
+        # SQL was generated but couldn't be optimized - show both
+        if err.error.extra and (sql := err.error.extra.get("sql")) is not None:
+            result["query"] = sql
+        result["error"] = err.error.message
     return result
 
 
