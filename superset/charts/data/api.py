@@ -162,7 +162,7 @@ class ChartDataRestApi(ChartRestApi):
             command.validate()
         except DatasourceNotFound:
             return self.response_404()
-        except QueryObjectValidationError as error:
+        except QueryObjectValidationError:
             # return self.response_400(message=error.message)
             return self.response_400(message="Request is incorrect. Invalid Query")
         except ValidationError as error:
@@ -262,7 +262,7 @@ class ChartDataRestApi(ChartRestApi):
             command.validate()
         except DatasourceNotFound:
             return self.response_404()
-        except QueryObjectValidationError as error:
+        except QueryObjectValidationError:
             # return self.response_400(message=error.message)
             return self.response_400(message="Request is incorrect. Invalid Query")
         except ValidationError as error:
@@ -447,7 +447,7 @@ class ChartDataRestApi(ChartRestApi):
             )
 
         if result_format == ChartDataResultFormat.JSON:
-            # Remove "query" key from result items if it exists. Pushkar asked to remove it.
+            # Security hardening: never return the generated SQL in chart data.
             for query in result["queries"]:
                 query.pop("query", None)
 

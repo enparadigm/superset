@@ -494,7 +494,7 @@ class ClickHouseConnectEngineSpec(BasicParametersMixin, ClickHouseEngineSpec):
         return Nullable(base) if nullable else base
 
     @classmethod
-    def df_to_sql(
+    def df_to_sql(  # noqa: C901
         cls,
         database: Database,
         table: Table,
