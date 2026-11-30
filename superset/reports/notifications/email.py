@@ -152,7 +152,7 @@ class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-met
         else:
             html_table = ""
 
-        cta_url = __(app.config["SHARPSELL_ADMIN_ANALYTICS_URL"])
+        cta_url = __(current_app.config["SHARPSELL_ADMIN_ANALYTICS_URL"])
         img_tags = []
         for msgid in images.keys():
             img_tags.append(
