@@ -63,6 +63,45 @@ def test_render_description_with_html() -> None:
     assert '<td>&lt;a href="http://www.example.com"&gt;333&lt;/a&gt;</td>' in email_body
 
 
+def test_email_body_has_only_admin_cta(mocker) -> None:
+    from flask import current_app
+
+    from superset.reports.models import ReportRecipients, ReportRecipientType
+    from superset.reports.notifications.base import NotificationContent
+    from superset.reports.notifications.email import EmailNotification
+
+    mocker.patch.dict(
+        current_app.config,
+        {
+            "SHARPSELL_ADMIN_ANALYTICS_URL": "https://admin.example.com/analytics",
+            "EMAIL_REPORTS_CTA": "Explore in Superset",
+        },
+    )
+    content = NotificationContent(
+        name="test report",
+        url="https://superset.example.com/superset/dashboard/1/",
+        header_data={
+            "notification_format": "PNG",
+            "notification_type": "Report",
+            "owners": [1],
+            "notification_source": None,
+            "chart_id": None,
+            "dashboard_id": None,
+            "slack_channels": None,
+        },
+    )
+    email_body = (
+        EmailNotification(
+            recipient=ReportRecipients(type=ReportRecipientType.EMAIL), content=content
+        )
+        ._get_content()
+        .body
+    )
+    assert email_body.count("Explore in Superset") == 1
+    assert 'href="https://admin.example.com/analytics"' in email_body
+    assert "superset.example.com" not in email_body
+
+
 @with_feature_flags(DATE_FORMAT_IN_EMAIL_SUBJECT=True)
 def test_email_subject_with_datetime() -> None:
     # `superset.models.helpers`, a dependency of following imports,
