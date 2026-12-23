@@ -35,6 +35,7 @@ from superset.utils import json
 from superset.utils.core import HeaderDataType, send_email_smtp
 from superset.utils.decorators import statsd_gauge
 from superset.utils.link_redirect import process_html_links
+from superset.utils.report_s3 import upload_report_attachment
 
 logger = logging.getLogger(__name__)
 
@@ -119,12 +120,44 @@ class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-met
 
         domain = self._get_smtp_domain()
         images = {}
+        attachment_links: list[str] = []
+
+        def _upload_or_none(
+            data: bytes | None, ext: str, content_type: str, label: str
+        ) -> bool:
+            """Try to replace an attachment with an S3 link; append the link
+            to attachment_links and return True on success, so the caller
+            can skip its own attach/embed step. Returns False (no-op) when
+            data is empty, the feature is off, or the upload failed -- the
+            caller then keeps its original attach/embed behavior."""
+            if not data:
+                return False
+            url = upload_report_attachment(data, f"{self._name}.{ext}", content_type)
+            if not url:
+                return False
+            attachment_links.append(f'<p><a href="{url}">{__(label)}</a></p>')
+            return True
 
         if self._content.screenshots:
             images = {
                 make_msgid(domain)[1:-1]: screenshot
                 for screenshot in self._content.screenshots
+                if not _upload_or_none(
+                    screenshot, "png", "image/png", "View chart image"
+                )
             }
+
+        csv_data = None
+        if self._content.csv and not _upload_or_none(
+            self._content.csv, "csv", "text/csv", "Download CSV"
+        ):
+            csv_data = {__("%(name)s.csv", name=self._name): self._content.csv}
+
+        pdf_data = None
+        if self._content.pdf and not _upload_or_none(
+            self._content.pdf, "pdf", "application/pdf", "Download PDF"
+        ):
+            pdf_data = {__("%(name)s.pdf", name=self._name): self._content.pdf}
 
         # Strip any malicious HTML from the description
         # pylint: disable=no-member
@@ -162,6 +195,7 @@ class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-met
                 """
             )
         img_tag = "".join(img_tags)
+        attachment_section = "".join(attachment_links)
         call_to_action = self._get_call_to_action()
         cta_html = (
             f'<b><a href="{cta_url}">{call_to_action}</a></b><p></p>'
@@ -193,17 +227,11 @@ class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-met
                 {cta_html}
                 {html_table}
                 {img_tag}
+                {attachment_section}
               </body>
             </html>
             """
         )
-        csv_data = None
-        if self._content.csv:
-            csv_data = {__("%(name)s.csv", name=self._name): self._content.csv}
-
-        pdf_data = None
-        if self._content.pdf:
-            pdf_data = {__("%(name)s.pdf", name=self._name): self._content.pdf}
 
         return EmailContent(
             body=body,

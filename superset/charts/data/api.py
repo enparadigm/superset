@@ -190,6 +190,10 @@ class ChartDataRestApi(ChartRestApi):
         except (TypeError, json.JSONDecodeError):
             form_data = {}
 
+        # params doesn't always carry slice_name -- it's a separate DB column --
+        # so make sure the download filename can still pick up the chart's name.
+        form_data.setdefault("slice_name", chart.slice_name)
+
         return self._get_data_response(
             command=command,
             form_data=form_data,
@@ -353,7 +357,9 @@ class ChartDataRestApi(ChartRestApi):
                 message=_("Request is incorrect: %(error)s", error=error.messages)
             )
 
-        return self._get_data_response(command, True)
+        return self._get_data_response(
+            command, True, form_data=cached_data.get("form_data")
+        )
 
     def _run_async(
         self,
@@ -421,13 +427,21 @@ class ChartDataRestApi(ChartRestApi):
                     result, form_data, filename=filename, expected_rows=expected_rows
                 )
 
+            download_filename = self._build_download_filename(form_data, filename)
+
             if len(result["queries"]) == 1:
                 # return single query results
                 data = result["queries"][0]["data"]
                 if is_csv_format:
-                    return CsvResponse(data, headers=generate_download_headers("csv"))
+                    return CsvResponse(
+                        data,
+                        headers=generate_download_headers("csv", download_filename),
+                    )
 
-                return XlsxResponse(data, headers=generate_download_headers("xlsx"))
+                return XlsxResponse(
+                    data,
+                    headers=generate_download_headers("xlsx", download_filename),
+                )
 
             # return multi-query results bundled as a zip file
             def _process_data(query_data: Any) -> Any:
@@ -442,7 +456,7 @@ class ChartDataRestApi(ChartRestApi):
             }
             return Response(
                 create_zip(files),
-                headers=generate_download_headers("zip"),
+                headers=generate_download_headers("zip", download_filename),
                 mimetype="application/zip",
             )
 
@@ -529,6 +543,36 @@ class ChartDataRestApi(ChartRestApi):
                 logger.warning("Invalid expected_rows value: %s", expected_rows_str)
 
         return filename, expected_rows
+
+    @staticmethod
+    def _build_download_filename(
+        form_data: dict[str, Any] | None,
+        filename: str | None,
+    ) -> str | None:
+        """
+        Build a "<chart name>_<timestamp>" filename for the plain (non-streaming)
+        CSV/XLSX/zip export, mirroring the chart-name lookup already used by
+        _create_streaming_csv_response, but without that method's "superset_"
+        prefix -- the non-streaming download has never had one and changing it
+        now would just be a second unrelated naming change.
+        """
+        if filename:
+            # frontend (or an explicit caller) already picked a name -- respect it.
+            return filename
+
+        chart_name = None
+        if form_data:
+            chart_name = form_data.get("slice_name") or form_data.get("viz_type")
+
+        if not chart_name:
+            return None
+
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        safe_name = secure_filename(str(chart_name)).strip("_") or None
+        if not safe_name:
+            return None
+
+        return f"{safe_name}_{timestamp}"
 
     # pylint: disable=invalid-name
     def _load_query_context_form_from_cache(self, cache_key: str) -> dict[str, Any]:
