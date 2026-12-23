@@ -190,8 +190,6 @@ class ChartDataRestApi(ChartRestApi):
         except (TypeError, json.JSONDecodeError):
             form_data = {}
 
-        # params doesn't always carry slice_name -- it's a separate DB column --
-        # so make sure the download filename can still pick up the chart's name.
         form_data.setdefault("slice_name", chart.slice_name)
 
         return self._get_data_response(
@@ -549,15 +547,9 @@ class ChartDataRestApi(ChartRestApi):
         form_data: dict[str, Any] | None,
         filename: str | None,
     ) -> str | None:
-        """
-        Build a "<chart name>_<timestamp>" filename for the plain (non-streaming)
-        CSV/XLSX/zip export, mirroring the chart-name lookup already used by
-        _create_streaming_csv_response, but without that method's "superset_"
-        prefix -- the non-streaming download has never had one and changing it
-        now would just be a second unrelated naming change.
-        """
+        """Build "<chart name>_<timestamp>" for the non-streaming CSV/XLSX/zip
+        export; no "superset_" prefix, unlike the streaming export's name."""
         if filename:
-            # frontend (or an explicit caller) already picked a name -- respect it.
             return filename
 
         chart_name = None

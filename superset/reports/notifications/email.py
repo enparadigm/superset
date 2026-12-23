@@ -125,11 +125,8 @@ class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-met
         def _upload_or_none(
             data: bytes | None, ext: str, content_type: str, label: str
         ) -> bool:
-            """Try to replace an attachment with an S3 link; append the link
-            to attachment_links and return True on success, so the caller
-            can skip its own attach/embed step. Returns False (no-op) when
-            data is empty, the feature is off, or the upload failed -- the
-            caller then keeps its original attach/embed behavior."""
+            """True + link appended if uploaded to S3; False means caller
+            should keep its original attach/embed behavior."""
             if not data:
                 return False
             url = upload_report_attachment(data, f"{self._name}.{ext}", content_type)

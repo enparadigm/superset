@@ -15,16 +15,12 @@
 # specific language governing permissions and limitations
 # under the License.
 """
-Sharpsell-specific: optionally upload report/alert email attachments (CSV,
-PDF, chart screenshot) to S3 and link to them from the email body -- via a
-time-limited presigned URL, object stays private -- instead of
-attaching/embedding them directly.
+Upload report/alert email attachments (CSV, PDF, chart screenshot) to S3 and
+link to them instead of attaching/embedding. Bucket policy grants public
+s3:GetObject (same as ss-dcb-preprod-admin), so no object ACL is needed.
 
-Entirely config-key driven, with no entry in superset/config.py -- Flask
-does not require a config key to be pre-declared there, so a tenant turns
-this on purely in its own superset_config.py/.env
-(REPORT_ATTACHMENTS_S3_ENABLED + REPORT_ATTACHMENTS_S3_BUCKET), and every
-other tenant is completely unaffected.
+Config-driven only (REPORT_ATTACHMENTS_S3_ENABLED/BUCKET), set per-tenant --
+not declared in superset/config.py, so other tenants are unaffected.
 """
 import logging
 import uuid
@@ -39,18 +35,9 @@ def upload_report_attachment(
     filename: str,
     content_type: str,
 ) -> str | None:
-    """
-    Upload a report email attachment to S3 and return a time-limited
-    presigned GET URL -- the object itself stays private (no bucket/object
-    ACL changes needed); only someone holding this exact URL, before it
-    expires, can read it.
-
-    Returns None whenever the feature isn't usable for this call -- the
-    flag is off, the bucket isn't configured, boto3 isn't installed, or the
-    upload itself failed -- so callers can uniformly treat None as "keep the
-    original attach/embed behavior for this piece of content" rather than
-    needing their own enabled-check.
-    """
+    """Upload to S3, return the plain public URL. Returns None if the
+    feature is off, misconfigured, or the upload failed -- callers treat
+    that as "keep the original attach/embed behavior"."""
     config = current_app.config
     if not config.get("REPORT_ATTACHMENTS_S3_ENABLED"):
         return None
@@ -66,8 +53,6 @@ def upload_report_attachment(
         return None
 
     try:
-        # Imported lazily so a tenant that never enables this feature never
-        # needs boto3 on its import path.
         import boto3  # pylint: disable=import-outside-toplevel
     except ImportError:
         logger.exception(
@@ -78,24 +63,23 @@ def upload_report_attachment(
         return None
 
     prefix = str(config.get("REPORT_ATTACHMENTS_S3_PREFIX", "superset-reports"))
-    expiry_seconds = int(config.get("REPORT_ATTACHMENTS_S3_URL_EXPIRY", 7 * 24 * 3600))
     key = f"{prefix.strip('/')}/{uuid.uuid4()}/{filename}"
 
     try:
         s3_client = boto3.client("s3")
-        # No ACL -- the object stays private; the presigned URL below is
-        # what grants temporary, scoped read access to it.
         s3_client.put_object(
             Bucket=bucket,
             Key=key,
             Body=data,
             ContentType=content_type,
         )
-        return s3_client.generate_presigned_url(
-            "get_object",
-            Params={"Bucket": bucket, "Key": key},
-            ExpiresIn=expiry_seconds,
+        region = s3_client.meta.region_name
+        host = (
+            f"s3.{region}.amazonaws.com"
+            if region and region != "us-east-1"
+            else "s3.amazonaws.com"
         )
+        return f"https://{bucket}.{host}/{key}"
     except Exception:  # pylint: disable=broad-except
         logger.exception("Failed to upload report attachment %s to S3", filename)
         return None
