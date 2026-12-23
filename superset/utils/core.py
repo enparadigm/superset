@@ -912,6 +912,8 @@ def send_mime_email(
     smtp_starttls = config["SMTP_STARTTLS"]
     smtp_ssl = config["SMTP_SSL"]
     smtp_ssl_server_auth = config["SMTP_SSL_SERVER_AUTH"]
+    smtp_client_cert_path = config.get("SMTP_CLIENT_CERT_PATH")
+    smtp_client_key_path = config.get("SMTP_CLIENT_KEY_PATH")
 
     if dryrun:
         logger.info("Dryrun enabled, email notification content is below:")
@@ -920,7 +922,19 @@ def send_mime_email(
 
     # Default ssl context is SERVER_AUTH using the default system
     # root CA certificates
-    ssl_context = ssl.create_default_context() if smtp_ssl_server_auth else None
+    ssl_context = None
+    if smtp_ssl_server_auth or smtp_client_cert_path:
+        ssl_context = (
+            ssl.create_default_context()
+            if smtp_ssl_server_auth
+            else ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        )
+        if smtp_client_cert_path:
+            # Mutual TLS: the server authenticates us via this cert instead of
+            # (or alongside) SMTP AUTH LOGIN below.
+            ssl_context.load_cert_chain(
+                certfile=smtp_client_cert_path, keyfile=smtp_client_key_path
+            )
     smtp = (
         smtplib.SMTP_SSL(smtp_host, smtp_port, context=ssl_context)
         if smtp_ssl

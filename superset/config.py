@@ -1620,6 +1620,11 @@ SMTP_MAIL_FROM = "superset@superset.com"
 # If True creates a default SSL context with ssl.Purpose.CLIENT_AUTH using the
 # default system root CA certificates.
 SMTP_SSL_SERVER_AUTH = False
+# Mutual-TLS client certificate auth, as an alternative to SMTP_USER/SMTP_PASSWORD --
+# the SMTP server authenticates the connection via this certificate instead of (or
+# alongside) SMTP AUTH LOGIN. Off unless both are set.
+SMTP_CLIENT_CERT_PATH: str | None = None
+SMTP_CLIENT_KEY_PATH: str | None = None
 ENABLE_CHUNK_ENCODING = False
 
 # Whether to bump the logging level to ERROR on the flask_appbuilder package
