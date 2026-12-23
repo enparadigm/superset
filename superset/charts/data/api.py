@@ -552,10 +552,7 @@ class ChartDataRestApi(ChartRestApi):
         if filename:
             return filename
 
-        chart_name = None
-        if form_data:
-            chart_name = form_data.get("slice_name") or form_data.get("viz_type")
-
+        chart_name = ChartDataRestApi._resolve_chart_name(form_data)
         if not chart_name:
             return None
 
@@ -565,6 +562,21 @@ class ChartDataRestApi(ChartRestApi):
             return None
 
         return f"{safe_name}_{timestamp}"
+
+    @staticmethod
+    def _resolve_chart_name(form_data: dict[str, Any] | None) -> str | None:
+        """slice_name if the request sent one; else look it up by slice_id
+        (request almost always has this even when slice_name is missing);
+        else fall back to viz_type."""
+        if not form_data:
+            return None
+        if slice_name := form_data.get("slice_name"):
+            return slice_name
+        if slice_id := form_data.get("slice_id"):
+            chart = ChartDAO.find_by_id(slice_id)
+            if chart and chart.slice_name:
+                return chart.slice_name
+        return form_data.get("viz_type")
 
     # pylint: disable=invalid-name
     def _load_query_context_form_from_cache(self, cache_key: str) -> dict[str, Any]:
@@ -655,12 +667,7 @@ class ChartDataRestApi(ChartRestApi):
         # Use filename from frontend if provided, otherwise generate one
         if not filename:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            chart_name = "export"
-
-            if form_data and form_data.get("slice_name"):
-                chart_name = form_data["slice_name"]
-            elif form_data and form_data.get("viz_type"):
-                chart_name = form_data["viz_type"]
+            chart_name = self._resolve_chart_name(form_data) or "export"
 
             # Sanitize chart name for filename
             filename = secure_filename(f"superset_{chart_name}_{timestamp}.csv")
