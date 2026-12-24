@@ -549,7 +549,7 @@ class ChartDataRestApi(ChartRestApi):
         filename: str | None,
     ) -> str | None:
         """Build "<chart name>_<timestamp>" for the non-streaming CSV/XLSX/zip
-        export; no "superset_" prefix, unlike the streaming export's name."""
+        export -- same naming convention as the streaming export."""
         if filename:
             return filename
 
@@ -671,7 +671,7 @@ class ChartDataRestApi(ChartRestApi):
             chart_name = self._resolve_chart_name(form_data) or "export"
 
             # Sanitize chart name for filename
-            filename = secure_filename(f"superset_{chart_name}_{timestamp}.csv")
+            filename = secure_filename(f"{chart_name}_{timestamp}.csv")
 
         logger.info("Creating streaming CSV response: %s", filename)
         if expected_rows:

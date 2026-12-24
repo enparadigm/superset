@@ -192,7 +192,13 @@ class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-met
                 """
             )
         img_tag = "".join(img_tags)
-        attachment_section = "".join(attachment_links)
+        attachment_section = ""
+        if attachment_links:
+            attachment_section = "".join(attachment_links) + (
+                f'<p style="color: #888; font-size: 12px;">'
+                f'{__("The link(s) above will expire within 48 hours.")}'
+                f"</p>"
+            )
         call_to_action = self._get_call_to_action()
         cta_html = (
             f'<b><a href="{cta_url}">{call_to_action}</a></b><p></p>'
