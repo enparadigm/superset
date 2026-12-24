@@ -196,7 +196,7 @@ class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-met
         if attachment_links:
             attachment_section = "".join(attachment_links) + (
                 f'<p style="color: #888; font-size: 12px;">'
-                f'{__("The link(s) above will expire within 48 hours.")}'
+                f'{__("The link(s) above will expire within 72 hours.")}'
                 f"</p>"
             )
         call_to_action = self._get_call_to_action()
