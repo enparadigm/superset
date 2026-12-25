@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import re
 from datetime import datetime
 from typing import Any, Callable, TYPE_CHECKING
 
@@ -27,7 +28,7 @@ from flask_babel import gettext as _
 from marshmallow import ValidationError
 from werkzeug.utils import secure_filename
 
-from superset import is_feature_enabled, security_manager
+from superset import db, is_feature_enabled, security_manager
 from superset.async_events.async_query_manager import AsyncQueryTokenException
 from superset.charts.api import ChartRestApi
 from superset.charts.client_processing import apply_client_processing
@@ -47,10 +48,10 @@ from superset.commands.chart.exceptions import (
 from superset.common.chart_data import ChartDataResultFormat, ChartDataResultType
 from superset.connectors.sqla.models import BaseDatasource
 from superset.constants import CACHE_DISABLED_TIMEOUT
-from superset.daos.chart import ChartDAO
 from superset.daos.exceptions import DatasourceNotFound
 from superset.exceptions import QueryObjectValidationError
 from superset.extensions import event_logger
+from superset.models.slice import Slice
 from superset.models.sql_lab import Query
 from superset.utils import json
 from superset.utils.core import (
@@ -420,13 +421,17 @@ class ChartDataRestApi(ChartRestApi):
 
             is_csv_format = result_format == ChartDataResultFormat.CSV
 
+            download_filename = self._build_download_filename(
+                form_data, datasource, filename
+            )
+            if download_filename:
+                filename = f"{download_filename}.csv"  # only the CSV stream reads it
+
             # Check if we should use streaming for large datasets
             if is_csv_format and self._should_use_streaming(result, form_data):
                 return self._create_streaming_csv_response(
                     result, form_data, filename=filename, expected_rows=expected_rows
                 )
-
-            download_filename = self._build_download_filename(form_data, filename)
 
             if len(result["queries"]) == 1:
                 # return single query results
@@ -546,38 +551,46 @@ class ChartDataRestApi(ChartRestApi):
     @staticmethod
     def _build_download_filename(
         form_data: dict[str, Any] | None,
+        datasource: BaseDatasource | Query | None,
         filename: str | None,
     ) -> str | None:
-        """Build "<chart name>_<timestamp>" for the non-streaming CSV/XLSX/zip
-        export -- same naming convention as the streaming export."""
-        if filename:
-            return filename
+        """Build "<chart name>_<timestamp>", without extension, for every export.
 
-        chart_name = ChartDataRestApi._resolve_chart_name(form_data)
-        if not chart_name:
-            return None
+        The browser's name comes second: it is the viz type ("table_...") when the
+        browser does not know the chart name."""
+        form_data = form_data or {}
+        chart_name = ChartDataRestApi._resolve_chart_name(form_data, datasource)
+        if not chart_name and filename:
+            return secure_filename(filename).removesuffix(".csv") or None
 
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        safe_name = secure_filename(str(chart_name)).strip("_") or None
+        chart_name = chart_name or form_data.get("viz_type") or ""
+        safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(chart_name)).strip("_")
         if not safe_name:
             return None
-
-        return f"{safe_name}_{timestamp}"
+        return f"{safe_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 
     @staticmethod
-    def _resolve_chart_name(form_data: dict[str, Any] | None) -> str | None:
-        """slice_name if the request sent one; else look it up by slice_id
-        (request almost always has this even when slice_name is missing);
-        else fall back to viz_type."""
-        if not form_data:
-            return None
+    def _resolve_chart_name(
+        form_data: dict[str, Any], datasource: BaseDatasource | Query | None
+    ) -> str | None:
+        """slice_name if the request sent one; else look it up by slice_id."""
         if slice_name := form_data.get("slice_name"):
             return slice_name
-        if slice_id := form_data.get("slice_id"):
-            chart = ChartDAO.find_by_id(slice_id)
-            if chart and chart.slice_name:
-                return chart.slice_name
-        return form_data.get("viz_type")
+        slice_id = form_data.get("slice_id")
+        if not slice_id or datasource is None:
+            return None
+        # No ChartDAO: its access filter hides charts from embedded (guest) users.
+        # Access to the datasource is already checked, so match it instead: a caller
+        # must not read another chart's name by sending its id.
+        return (
+            db.session.query(Slice.slice_name)
+            .filter_by(
+                id=slice_id,
+                datasource_id=datasource.id,
+                datasource_type=datasource.type,
+            )
+            .scalar()
+        )
 
     # pylint: disable=invalid-name
     def _load_query_context_form_from_cache(self, cache_key: str) -> dict[str, Any]:
@@ -668,10 +681,7 @@ class ChartDataRestApi(ChartRestApi):
         # Use filename from frontend if provided, otherwise generate one
         if not filename:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            chart_name = self._resolve_chart_name(form_data) or "export"
-
-            # Sanitize chart name for filename
-            filename = secure_filename(f"{chart_name}_{timestamp}.csv")
+            filename = f"export_{timestamp}.csv"
 
         logger.info("Creating streaming CSV response: %s", filename)
         if expected_rows:
